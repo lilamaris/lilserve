@@ -37,6 +37,6 @@ out/
 .vscode/
 
 ### Local environment ###
+# Compose reads the .env next to docker/compose.yaml; a root .env is only used with --env-file.
+/.env
 docker/.env
-docker/.env.example
-!docker/.env.example
