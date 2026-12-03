@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+/** Verifies that disabled seeding keeps the seed beans out of the application context. */
 @DisplayName("예약 서비스 시딩 설정")
 class SeederConfigurationTest {
     private final ApplicationContextRunner contextRunner =

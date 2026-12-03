@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/**
+ * Inserts weekly schedules in JDBC batches using the daily slots defined by {@link
+ * SeederProperties}.
+ */
 class ScheduleSeeder {
     private static final String INSERT_SCHEDULES =
             """
@@ -22,6 +26,14 @@ class ScheduleSeeder {
     private final IdGenerator<UUID> uuidGenerator;
     private final List<TimeSlot> slots;
 
+    /**
+     * Creates a seeder with the slots derived from the configured daily window.
+     *
+     * @param jdbcTemplate the template used to insert schedules
+     * @param properties the settings defining the daily window and slot duration
+     * @param uuidGenerator the generator for schedule identifiers
+     * @throws IllegalArgumentException if the window cannot be split into full slots
+     */
     ScheduleSeeder(
             JdbcTemplate jdbcTemplate,
             SeederProperties properties,
@@ -31,7 +43,12 @@ class ScheduleSeeder {
         this.slots = scheduleSlots(properties);
     }
 
-    /** Inserts weekly schedules for the supplied room IDs. */
+    /**
+     * Inserts the configured daily slots for every day of the week in each supplied room.
+     *
+     * @param roomIds the IDs of the rooms to schedule
+     * @param createdAt the creation timestamp shared by the batch
+     */
     void seed(Collection<UUID> roomIds, OffsetDateTime createdAt) {
         var rows = new ArrayList<Object[]>();
         for (var roomId : roomIds) {

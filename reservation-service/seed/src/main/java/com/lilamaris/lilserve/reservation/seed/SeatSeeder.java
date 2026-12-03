@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.SqlArrayValue;
 
+/** Inserts seats in JDBC batches, deriving unique seat codes from the room and seat indices. */
 @RequiredArgsConstructor
 class SeatSeeder {
     private static final String FIND_ROOMS = "SELECT id, code FROM room WHERE id = ANY (?)";
@@ -22,7 +23,12 @@ class SeatSeeder {
     private final SeederProperties properties;
     private final IdGenerator<UUID> uuidGenerator;
 
-    /** Inserts seats for the supplied seed room IDs. */
+    /**
+     * Inserts the configured number of seats for each supplied room.
+     *
+     * @param roomIds the IDs returned by {@link RoomSeeder}
+     * @param createdAt the creation timestamp shared by the batch
+     */
     void seed(Collection<UUID> roomIds, OffsetDateTime createdAt) {
         // Read the original room index so a skipped room cannot shift existing seat codes.
         var rooms =

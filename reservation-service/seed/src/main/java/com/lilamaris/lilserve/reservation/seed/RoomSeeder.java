@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.SqlArrayValue;
 
+/** Inserts rooms in JDBC batches and skips room codes already present in the database. */
 @RequiredArgsConstructor
 class RoomSeeder {
     private static final String INSERT_ROOMS =
@@ -22,7 +23,14 @@ class RoomSeeder {
     private final JdbcTemplate jdbcTemplate;
     private final IdGenerator<UUID> uuidGenerator;
 
-    /** Inserts a batch of rooms and returns the IDs of the rooms created in this batch. */
+    /**
+     * Inserts rooms with consecutive codes starting at the given index.
+     *
+     * @param firstIndex the index used for the first room code
+     * @param batchSize the number of rooms to attempt to insert
+     * @param createdAt the creation timestamp shared by the batch
+     * @return the IDs of the rooms created in this batch
+     */
     List<UUID> seed(int firstIndex, int batchSize, OffsetDateTime createdAt) {
         var roomIds = new ArrayList<UUID>(batchSize);
         var rows = new ArrayList<Object[]>(batchSize);

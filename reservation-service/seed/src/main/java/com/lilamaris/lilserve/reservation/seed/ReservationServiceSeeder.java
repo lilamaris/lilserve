@@ -5,6 +5,10 @@ import java.time.OffsetDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Coordinates reservation data seeding in one transaction. Each batch passes the IDs returned by
+ * {@link RoomSeeder} to the seat and schedule seeders.
+ */
 @RequiredArgsConstructor
 public class ReservationServiceSeeder implements Seeder {
     private static final int ROOM_BATCH_SIZE = 100;
@@ -15,7 +19,11 @@ public class ReservationServiceSeeder implements Seeder {
     private final SeederProperties properties;
     private final Clock clock;
 
-    /** Inserts each new room, its seats, and its weekly schedules in one transaction. */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>All rows created by this run share a timestamp from the application clock.
+     */
     @Override
     @Transactional
     public void seed() {

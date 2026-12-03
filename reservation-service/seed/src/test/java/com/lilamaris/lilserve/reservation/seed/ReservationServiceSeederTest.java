@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** Verifies startup seeding and repeat runs against the reservation schema in PostgreSQL. */
 @DisplayName("예약 서비스 시작 시 데이터 시딩")
 @SpringBootTest(
         classes = ReservationServiceSeederTest.TestConfiguration.class,
