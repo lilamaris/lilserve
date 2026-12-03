@@ -17,9 +17,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
 /** Verifies startup seeding and repeat runs against the reservation schema in PostgreSQL. */
 @DisplayName("예약 서비스 시작 시 데이터 시딩")
+@ActiveProfiles("seed")
 @SpringBootTest(
         classes = ReservationServiceSeederTest.TestConfiguration.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,

@@ -33,4 +33,5 @@ dependencies {
     implementation(project(":reservation-service:application"))
     implementation(project(":reservation-service:persistence"))
     implementation(project(":reservation-service:web"))
+    runtimeOnly(project(":reservation-service:seed"))
 }

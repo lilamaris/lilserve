@@ -8,13 +8,15 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Binds {@link SeederProperties} and registers the seeders and startup runner when {@code
- * lilserve.seed.enabled} is set to {@code true}.
+ * Binds {@link SeederProperties} and registers the seeders and startup runner when the {@code seed}
+ * profile is active and {@code lilserve.seed.enabled} is set to {@code true}.
  */
 @Configuration(proxyBeanMethods = false)
+@Profile("seed")
 @EnableConfigurationProperties(SeederProperties.class)
 @ConditionalOnProperty(prefix = "lilserve.seed", value = "enabled", havingValue = "true")
 public class SeederConfiguration {

@@ -1,0 +1,9 @@
+name: lilserve-seed
+
+services:
+  reservation-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: seed
+      LILSERVE_SEED_ENABLED: "true"
+      LILSERVE_SEED_ROOMNUM: "5"
+      LILSERVE_SEED_SEATNUM: "10"
