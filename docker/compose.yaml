@@ -1,11 +1,6 @@
 services:
   reservation-service:
-    # Registry tag by default (docker compose pull). To run the working tree
-    # instead, build locally: docker compose up -d --build
     image: lilamaris/reservation-service:${APP_IMAGE_TAG:-latest}
-    build:
-      context: ../reservation-service/launcher
-      dockerfile: Dockerfile
     environment:
       LILSERVE_DATASOURCE_URL: "${LILSERVE_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/${POSTGRES_DB:-lilserve}}"
       LILSERVE_DATASOURCE_USERNAME: "${LILSERVE_DATASOURCE_USERNAME:-lilserve}"
