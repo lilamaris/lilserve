@@ -26,3 +26,5 @@ include("reservation-service:persistence")
 include("reservation-service:web")
 
 include("reservation-service:launcher")
+
+include("reservation-service:seed")
