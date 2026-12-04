@@ -56,6 +56,37 @@ docker compose -f docker/compose.yaml up -d --build
 
 ## 테스트
 
+### 부하 테스트 데이터 내보내기
+
+```bash
+docker compose -f docker/compose.yaml -f docker/compose.seed.yaml up -d
+./k6/scripts/export-reservation-data.sh k6/data/reservation-data.json
+```
+
+스크립트는 DB에 있는 예약 정보를 객체 단위로 내보냄.
+각 객체에는 `roomId`, `roomCode`, `seatIds`, `schedules`가 들어감.
+스케줄에는 `scheduleId`, `dayOfWeek`, `startAt`, `endAt`이 들어감.
+내보내기 대상은 DB의 활성 방 중 활성 좌석과 스케줄이 모두 있는 방.
+
+### 부하 테스트 예약 초기화
+
+이전 부하 테스트를 종료한 뒤, 전용 테스트 DB가 있는 Compose 프로젝트 이름을 넘깁니다.
+예약 및 점유 테이블 행을 전부 지우니까 테스트 환경에서만 실행
+
+```bash
+./k6/scripts/reset-reservations.sh lilserve
+```
+
+### 부하 테스트 실행
+
+데이터를 내보낸 뒤, `START_DATE`에 예약이 없는 시작 날짜를 `YYYY-MM-DD` 형식으로 지정해 실행합니다.
+
+```bash
+k6 run -e START_DATE=YYYY-MM-DD k6/scripts/reservation-throughput.js
+```
+
+### Gradle 검증
+
 ```bash
 ./gradlew test                                              # 전체
 ./gradlew :reservation-service:application:test             # 유스케이스 단위 (DB 불필요)
@@ -114,6 +145,7 @@ docker compose -f docker/compose.yaml up -d --build
 | `409` | 코드 중복, DB 제약이 거부한 경합 |
 
 본문 형태:
+
 ```json
 {
   "type": "about:blank",
