@@ -1,6 +1,9 @@
+name: lilserve
+
 services:
   reservation-service:
     image: lilamaris/reservation-service:${APP_IMAGE_TAG:-latest}
+    pull_policy: always
     environment:
       LILSERVE_DATASOURCE_URL: "${LILSERVE_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/${POSTGRES_DB:-lilserve}}"
       LILSERVE_DATASOURCE_USERNAME: "${LILSERVE_DATASOURCE_USERNAME:-lilserve}"
