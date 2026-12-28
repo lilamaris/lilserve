@@ -122,9 +122,6 @@ function requestBodyBuilder({ roomId, seatId, scheduleId }, reservationDate) {
 
 export function sequentialSelector(env, datasource) {
   return (idx) => {
-    if (idx >= env['capacity']) {
-      exec.test.abort('Unique reservation combinations exhausted.');
-    }
     const slot = datasource[idx % datasource.length]
     const week = Math.floor(idx / datasource.length)
     const weekStart = new Date(env['startDate'].getTime() + week * 7 * DAY_MS)
