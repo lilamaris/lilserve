@@ -1,0 +1,8 @@
+services:
+  reservation-service:
+    image: lilamaris/reservation-service:local
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: reservation-service/launcher/Dockerfile
+      target: local
