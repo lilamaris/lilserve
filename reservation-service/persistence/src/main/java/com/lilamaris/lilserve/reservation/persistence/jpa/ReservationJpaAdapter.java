@@ -5,6 +5,7 @@ import com.lilamaris.lilserve.reservation.application.port.out.ReservationSavePo
 import com.lilamaris.lilserve.reservation.domain.Reservation;
 import com.lilamaris.lilserve.reservation.domain.id.ReservationId;
 import com.lilamaris.lilserve.reservation.persistence.jpa.repository.ReservationRepository;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -17,11 +18,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ReservationJpaAdapter implements ReservationSavePort, ReservationFindPort {
     private final ReservationRepository repository;
+    private final EntityManager em;
 
     /** {@inheritDoc} */
     @Override
     public void save(Reservation reservation) {
-        repository.save(reservation);
+        // repository.save(reservation);
+        em.persist(reservation);
     }
 
     /** {@inheritDoc} */
