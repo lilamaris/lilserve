@@ -13,8 +13,10 @@ import com.lilamaris.lilserve.reservation.domain.Seat;
 import com.lilamaris.lilserve.reservation.domain.id.RoomId;
 import com.lilamaris.lilserve.reservation.domain.id.ScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.SeatId;
+import com.lilamaris.lilserve.reservation.persistence.jdbc.ReservationContextJdbcAdapter;
 import jakarta.persistence.EntityManager;
 import java.time.*;
+import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -48,12 +50,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ContextConfiguration(classes = PersistenceJpaTestConfiguration.class)
 @ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @Import({
+    ReservationContextJdbcAdapter.class,
     CreateReservationService.class,
     ReservedScheduleJpaAdapter.class,
     ReservationJpaAdapter.class,
-    RoomJpaAdapter.class,
-    SeatJpaAdapter.class,
-    ScheduleJpaAdapter.class,
     BlackoutScheduleJpaAdapter.class,
     ReservedScheduleTransactionTest.Configuration.class
 })
@@ -107,16 +107,38 @@ class ReservedScheduleTransactionTest {
     }
 
     @Test
-    @DisplayName("일부 슬롯이 비활성이면 서비스가 예외를 던지고 헤더와 삽입된 점유를 모두 롤백한다")
-    void rollsBackPartialInsertionThroughService() {
+    @DisplayName("다른 방의 좌석을 요청하면 예약을 거부하고 헤더와 점유를 남기지 않는다")
+    void rejectsSeatFromAnotherRoom() {
+        var otherRoom = RoomId.of(UUID.randomUUID());
+        var otherSeat = SeatId.of(UUID.randomUUID());
+        var command = CreateReservationCommand.of(roomId, otherSeat, Set.of(morning), DATE);
+
+        transaction()
+                .executeWithoutResult(
+                        status -> {
+                            status.setRollbackOnly();
+                            entityManager.persist(Room.of(otherRoom, "ROOM-02", "hall", "", NOW));
+                            entityManager.persist(Seat.of(otherSeat, otherRoom, "SEAT-02", NOW));
+                            entityManager.flush();
+
+                            assertThatThrownBy(() -> service.create(command))
+                                    .isInstanceOf(IllegalArgumentException.class)
+                                    .hasMessage("seat must belong to room.");
+                        });
+
+        assertRowCounts(0, 0);
+    }
+
+    @Test
+    @DisplayName("일부 슬롯이 삭제되면 예약을 거부하고 헤더와 점유를 남기지 않는다")
+    void rejectsPartiallyDeletedSchedules() {
         transaction()
                 .executeWithoutResult(
                         status -> entityManager.find(Schedule.class, afternoon).delete(NOW));
         var command = command(Set.of(morning, afternoon));
 
         assertThatThrownBy(() -> service.create(command))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("failed to reserve schedules.");
+                .isInstanceOf(NoSuchElementException.class);
 
         assertRowCounts(0, 0);
     }

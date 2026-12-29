@@ -15,6 +15,7 @@ import com.lilamaris.lilserve.reservation.domain.id.BlackoutScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.RoomId;
 import com.lilamaris.lilserve.reservation.domain.id.ScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.SeatId;
+import com.lilamaris.lilserve.reservation.persistence.jdbc.ReservationContextJdbcAdapter;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,9 +41,8 @@ import org.springframework.test.context.ContextConfiguration;
 @ContextConfiguration(classes = PersistenceJpaTestConfiguration.class)
 @ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @Import({
+    ReservationContextJdbcAdapter.class,
     RoomJpaAdapter.class,
-    SeatJpaAdapter.class,
-    ScheduleJpaAdapter.class,
     ReservationJpaAdapter.class,
     ReservedScheduleJpaAdapter.class,
     BlackoutScheduleJpaAdapter.class,
@@ -55,8 +55,7 @@ class BlackoutUsagePolicyTest {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 20);
     @Autowired private TestEntityManager em;
     @Autowired private RoomJpaAdapter rooms;
-    @Autowired private SeatJpaAdapter seats;
-    @Autowired private ScheduleJpaAdapter schedules;
+    @Autowired private ReservationContextJdbcAdapter contextAdapter;
     @Autowired private ReservationJpaAdapter reservations;
     @Autowired private ReservedScheduleJpaAdapter allocations;
     @Autowired private BlackoutScheduleJpaAdapter blackouts;
@@ -203,9 +202,7 @@ class BlackoutUsagePolicyTest {
         return new CreateReservationService(
                         reservations,
                         allocations,
-                        rooms,
-                        seats,
-                        schedules,
+                        contextAdapter,
                         blackouts,
                         UUID::randomUUID,
                         clock)

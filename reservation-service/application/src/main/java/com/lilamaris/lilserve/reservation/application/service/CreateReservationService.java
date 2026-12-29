@@ -40,9 +40,7 @@ import org.springframework.validation.annotation.Validated;
 public class CreateReservationService implements CreateReservationUseCase {
     private final ReservationSavePort reservationSavePort;
     private final ReserveSchedulePort reserveSchedulePort;
-    private final RoomLockFindPort roomLockFindPort;
-    private final SeatLockFindPort seatLockFindPort;
-    private final ScheduleLockFindPort scheduleLockFindPort;
+    private final ReservationContextLockFindPort reservationContextLockFindPort;
     private final BlackoutScheduleFindPort blackoutScheduleFindPort;
     private final IdGenerator<UUID> uuidGenerator;
     private final Clock clock;
@@ -57,24 +55,13 @@ public class CreateReservationService implements CreateReservationUseCase {
     @Override
     @Transactional
     public CreateReservationResult create(CreateReservationCommand command) {
-        var room =
-                roomLockFindPort
-                        .findByIdWithSharedLock(command.roomId())
-                        .filter(locked -> !locked.isDeleted())
-                        .orElseThrow(() -> new NoSuchElementException("room does not exists."));
-
-        var seat =
-                seatLockFindPort
-                        .findByIdWithSharedLock(command.seatId())
-                        .filter(locked -> !locked.isDeleted())
-                        .orElseThrow(() -> new NoSuchElementException("seat does not exists."));
-
-        if (!seat.getRoomId().equals(room.getId()))
-            throw new IllegalArgumentException("seat must be belong to room.");
-
-        scheduleLockFindPort
-                .findAllByIdsWithSharedLock(command.scheduleIds())
-                .orElseThrow(() -> new NoSuchElementException("schedule does not found."));
+        var reservationContext =
+                reservationContextLockFindPort
+                        .findContext(command.roomId(), command.seatId(), command.scheduleIds())
+                        .orElseThrow(
+                                () ->
+                                        new NoSuchElementException(
+                                                "No valid reservable schedule found."));
 
         var now = clock.instant();
 
@@ -93,8 +80,8 @@ public class CreateReservationService implements CreateReservationUseCase {
         var reservation =
                 Reservation.of(
                         reservationId,
-                        room.getId(),
-                        seat.getId(),
+                        reservationContext.roomId(),
+                        reservationContext.seatId(),
                         command.reservationDate(),
                         timezone.getId(),
                         now);

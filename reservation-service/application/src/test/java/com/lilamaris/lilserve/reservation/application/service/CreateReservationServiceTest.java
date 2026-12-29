@@ -12,15 +12,12 @@ import static org.mockito.Mockito.when;
 import com.lilamaris.lilserve.reservation.application.port.in.command.CreateReservationCommand;
 import com.lilamaris.lilserve.reservation.application.port.in.result.CreateReservationResult;
 import com.lilamaris.lilserve.reservation.application.port.out.BlackoutScheduleFindPort;
+import com.lilamaris.lilserve.reservation.application.port.out.ReservationContext;
+import com.lilamaris.lilserve.reservation.application.port.out.ReservationContextLockFindPort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReservationSavePort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReserveSchedulePort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReserveScheduleStatus;
-import com.lilamaris.lilserve.reservation.application.port.out.RoomLockFindPort;
-import com.lilamaris.lilserve.reservation.application.port.out.ScheduleLockFindPort;
-import com.lilamaris.lilserve.reservation.application.port.out.SeatLockFindPort;
 import com.lilamaris.lilserve.reservation.domain.Reservation;
-import com.lilamaris.lilserve.reservation.domain.Room;
-import com.lilamaris.lilserve.reservation.domain.Seat;
 import com.lilamaris.lilserve.reservation.domain.id.ReservationId;
 import com.lilamaris.lilserve.reservation.domain.id.RoomId;
 import com.lilamaris.lilserve.reservation.domain.id.ScheduleId;
@@ -63,9 +60,7 @@ class CreateReservationServiceTest {
 
     @Mock private ReservationSavePort reservationSavePort;
     @Mock private ReserveSchedulePort reserveSchedulePort;
-    @Mock private RoomLockFindPort roomLockFindPort;
-    @Mock private SeatLockFindPort seatLockFindPort;
-    @Mock private ScheduleLockFindPort scheduleLockFindPort;
+    @Mock private ReservationContextLockFindPort contextLockFindPort;
     @Mock private BlackoutScheduleFindPort blackoutScheduleFindPort;
 
     private CreateReservationService service;
@@ -110,94 +105,27 @@ class CreateReservationServiceTest {
     }
 
     @Test
-    @DisplayName("방이 없으면 빈 잠금 결과를 예외로 바꾸고 저장을 시작하지 않는다")
-    void rejectsMissingRoom() {
-        when(roomLockFindPort.findByIdWithSharedLock(ROOM_ID)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING))))
-                .isInstanceOf(NoSuchElementException.class);
-
-        verifyNoInteractions(
-                seatLockFindPort, scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
-    }
-
-    @Test
-    @DisplayName("잠근 방이 삭제된 상태면 예약을 거부한다")
-    void rejectsDeletedRoom() {
-        var deleted = room();
-        deleted.delete(NOW);
-        when(roomLockFindPort.findByIdWithSharedLock(ROOM_ID)).thenReturn(Optional.of(deleted));
-
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING))))
-                .isInstanceOf(NoSuchElementException.class);
-
-        verifyNoInteractions(
-                seatLockFindPort, scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
-    }
-
-    @Test
-    @DisplayName("좌석이 없으면 예약을 거부한다")
-    void rejectsMissingSeat() {
-        givenRoomLocked();
-        when(seatLockFindPort.findByIdWithSharedLock(SEAT_ID)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING))))
-                .isInstanceOf(NoSuchElementException.class);
-
-        verifyNoInteractions(scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
-    }
-
-    @Test
-    @DisplayName("잠근 좌석이 삭제된 상태면 예약을 거부한다")
-    void rejectsDeletedSeat() {
-        givenRoomLocked();
-        var deleted = seat(ROOM_ID);
-        deleted.delete(NOW);
-        when(seatLockFindPort.findByIdWithSharedLock(SEAT_ID)).thenReturn(Optional.of(deleted));
-
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING))))
-                .isInstanceOf(NoSuchElementException.class);
-
-        verifyNoInteractions(scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
-    }
-
-    @Test
-    @DisplayName("좌석이 요청한 방에 속하지 않으면 예약을 거부한다")
-    void rejectsSeatBelongingToAnotherRoom() {
-        givenRoomLocked();
-        when(seatLockFindPort.findByIdWithSharedLock(SEAT_ID))
-                .thenReturn(Optional.of(seat(RoomId.of(UUID.randomUUID()))));
-
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING))))
-                .isInstanceOf(IllegalArgumentException.class);
-
-        verifyNoInteractions(scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
-    }
-
-    @Test
-    @DisplayName("요청한 슬롯 중 일부라도 없으면 예약을 거부한다")
-    void rejectsMissingSchedule() {
-        givenRoomLocked();
-        givenSeatLocked();
-        when(scheduleLockFindPort.findAllByIdsWithSharedLock(Set.of(MORNING, AFTERNOON)))
+    @DisplayName("예약에 필요한 자원을 모두 찾지 못하면 차단 조회와 저장을 시작하지 않는다")
+    void rejectsMissingReservationContext() {
+        var schedules = Set.of(MORNING, AFTERNOON);
+        when(contextLockFindPort.findContext(ROOM_ID, SEAT_ID, schedules))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(command(Set.of(MORNING, AFTERNOON))))
+        assertThatThrownBy(() -> service.create(command(schedules)))
                 .isInstanceOf(NoSuchElementException.class);
 
-        verifyNoInteractions(reservationSavePort, reserveSchedulePort);
+        verifyNoInteractions(blackoutScheduleFindPort, reservationSavePort, reserveSchedulePort);
     }
 
     @Test
     @DisplayName("잠금 조회 예외를 그대로 전파하고 예약 저장을 시작하지 않는다")
     void propagatesLockedReadFailure() {
-        var failure = new IllegalStateException("Room lock query failed");
-        when(roomLockFindPort.findByIdWithSharedLock(ROOM_ID)).thenThrow(failure);
+        var failure = new IllegalStateException("Reservation context query failed");
+        when(contextLockFindPort.findContext(ROOM_ID, SEAT_ID, Set.of(MORNING))).thenThrow(failure);
 
         assertThatThrownBy(() -> service.create(command(Set.of(MORNING)))).isSameAs(failure);
 
-        verifyNoInteractions(
-                seatLockFindPort, scheduleLockFindPort, reservationSavePort, reserveSchedulePort);
+        verifyNoInteractions(blackoutScheduleFindPort, reservationSavePort, reserveSchedulePort);
     }
 
     @Test
@@ -255,22 +183,11 @@ class CreateReservationServiceTest {
     }
 
     private void givenResourcesLocked(Set<ScheduleId> schedules) {
-        givenRoomLocked();
-        givenSeatLocked();
-        when(scheduleLockFindPort.findAllByIdsWithSharedLock(schedules))
-                .thenReturn(Optional.of(schedules));
+        when(contextLockFindPort.findContext(ROOM_ID, SEAT_ID, schedules))
+                .thenReturn(Optional.of(ReservationContext.of(ROOM_ID, SEAT_ID, schedules)));
         when(blackoutScheduleFindPort.existsOverlappingUsage(
                         ROOM_ID, schedules, SERVICE_DATE, serviceClock.getZone()))
                 .thenReturn(false);
-    }
-
-    private void givenRoomLocked() {
-        when(roomLockFindPort.findByIdWithSharedLock(ROOM_ID)).thenReturn(Optional.of(room()));
-    }
-
-    private void givenSeatLocked() {
-        when(seatLockFindPort.findByIdWithSharedLock(SEAT_ID))
-                .thenReturn(Optional.of(seat(ROOM_ID)));
     }
 
     private CreateReservationService newService(
@@ -279,20 +196,10 @@ class CreateReservationServiceTest {
         return new CreateReservationService(
                 reservationSavePort,
                 reserveSchedulePort,
-                roomLockFindPort,
-                seatLockFindPort,
-                scheduleLockFindPort,
+                contextLockFindPort,
                 blackoutScheduleFindPort,
                 ids::get,
                 clock);
-    }
-
-    private static Room room() {
-        return Room.of(ROOM_ID, "ROOM-01", "hall", "test room", NOW);
-    }
-
-    private static Seat seat(RoomId roomId) {
-        return Seat.of(SEAT_ID, roomId, "SEAT-01", NOW);
     }
 
     private Reservation savedReservation() {

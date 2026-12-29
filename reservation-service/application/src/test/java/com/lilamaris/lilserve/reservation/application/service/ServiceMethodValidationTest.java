@@ -45,6 +45,7 @@ import com.lilamaris.lilserve.reservation.application.port.in.query.ListRoomQuer
 import com.lilamaris.lilserve.reservation.application.port.in.query.ListSeatQuery;
 import com.lilamaris.lilserve.reservation.application.port.out.BlackoutScheduleFindPort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReleaseSchedulePort;
+import com.lilamaris.lilserve.reservation.application.port.out.ReservationContextLockFindPort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReservationFindPort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReservationSavePort;
 import com.lilamaris.lilserve.reservation.application.port.out.ReserveSchedulePort;
@@ -111,6 +112,7 @@ class ServiceMethodValidationTest {
         var scheduleSavePort = mock(ScheduleSavePort.class);
         var scheduleFindPort = mock(ScheduleFindPort.class);
         var retireSchedulePort = mock(RetireSchedulePort.class);
+        var contextLockPort = mock(ReservationContextLockFindPort.class);
         var roomLockPort = mock(RoomLockFindPort.class);
         var seatLockPort = mock(SeatLockFindPort.class);
         var scheduleLockPort = mock(ScheduleLockFindPort.class);
@@ -128,6 +130,7 @@ class ServiceMethodValidationTest {
             context.registerBean(ScheduleSavePort.class, () -> scheduleSavePort);
             context.registerBean(ScheduleFindPort.class, () -> scheduleFindPort);
             context.registerBean(RetireSchedulePort.class, () -> retireSchedulePort);
+            context.registerBean(ReservationContextLockFindPort.class, () -> contextLockPort);
             context.registerBean(RoomLockFindPort.class, () -> roomLockPort);
             context.registerBean(SeatLockFindPort.class, () -> seatLockPort);
             context.registerBean(ScheduleLockFindPort.class, () -> scheduleLockPort);
@@ -157,6 +160,7 @@ class ServiceMethodValidationTest {
                     scheduleLockPort,
                     seatLockPort,
                     roomLockPort,
+                    contextLockPort,
                     roomFindPort,
                     roomSavePort,
                     seatFindPort,

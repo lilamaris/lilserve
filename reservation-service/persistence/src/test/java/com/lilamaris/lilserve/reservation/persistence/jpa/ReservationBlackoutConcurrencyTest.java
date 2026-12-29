@@ -21,6 +21,7 @@ import com.lilamaris.lilserve.reservation.domain.id.BlackoutScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.RoomId;
 import com.lilamaris.lilserve.reservation.domain.id.ScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.SeatId;
+import com.lilamaris.lilserve.reservation.persistence.jdbc.ReservationContextJdbcAdapter;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -65,8 +66,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ContextConfiguration(classes = PersistenceJpaTestConfiguration.class)
 @ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @Import({
+    ReservationContextJdbcAdapter.class,
     RoomJpaAdapter.class,
-    SeatJpaAdapter.class,
     ScheduleJpaAdapter.class,
     ReservationJpaAdapter.class,
     ReservedScheduleJpaAdapter.class,
@@ -81,7 +82,7 @@ class ReservationBlackoutConcurrencyTest {
     @Autowired private EntityManager entityManager;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private RoomJpaAdapter roomAdapter;
-    @Autowired private SeatJpaAdapter seatAdapter;
+    @Autowired private ReservationContextJdbcAdapter contextAdapter;
     @Autowired private ScheduleJpaAdapter scheduleAdapter;
     @Autowired private ReservationJpaAdapter reservationAdapter;
     @Autowired private ReservedScheduleJpaAdapter allocationAdapter;
@@ -191,7 +192,7 @@ class ReservationBlackoutConcurrencyTest {
                                                 .executeWithoutResult(
                                                         status -> {
                                                             gate.recordHolder();
-                                                            creation(lockPort(() -> {}, gate::hold))
+                                                            creation(lockPort(gate::hold))
                                                                     .create(
                                                                             CreateBlackoutScheduleCommand
                                                                                     .of(
@@ -271,9 +272,13 @@ class ReservationBlackoutConcurrencyTest {
                             return new CreateReservationService(
                                             reservationAdapter,
                                             allocationAdapter,
-                                            roomAdapter,
-                                            seatAdapter,
-                                            lockPort(afterLock, () -> {}),
+                                            (room, seat, schedules) -> {
+                                                var context =
+                                                        contextAdapter.findContext(
+                                                                room, seat, schedules);
+                                                afterLock.run();
+                                                return context;
+                                            },
                                             blackoutAdapter,
                                             UUID::randomUUID,
                                             clock)
@@ -289,7 +294,7 @@ class ReservationBlackoutConcurrencyTest {
                 .executeWithoutResult(
                         status -> {
                             beforeChange.run();
-                            var locks = lockPort(() -> {}, afterLock);
+                            var locks = lockPort(afterLock);
                             var update =
                                     new UpdateBlackoutScheduleService(
                                             blackoutAdapter,
@@ -328,13 +333,11 @@ class ReservationBlackoutConcurrencyTest {
                 blackoutAdapter, roomAdapter, locks, blackoutId::getValue, CLOCK);
     }
 
-    private ScheduleLockFindPort lockPort(Runnable afterSharedLock, Runnable afterExclusiveLock) {
+    private ScheduleLockFindPort lockPort(Runnable afterExclusiveLock) {
         return new ScheduleLockFindPort() {
             @Override
             public Optional<Set<ScheduleId>> findAllByIdsWithSharedLock(Set<ScheduleId> ids) {
-                var result = scheduleAdapter.findAllByIdsWithSharedLock(ids);
-                afterSharedLock.run();
-                return result;
+                return scheduleAdapter.findAllByIdsWithSharedLock(ids);
             }
 
             @Override

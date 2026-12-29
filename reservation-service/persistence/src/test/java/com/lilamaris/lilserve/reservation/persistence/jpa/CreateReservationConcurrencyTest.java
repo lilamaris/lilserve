@@ -7,7 +7,6 @@ import com.lilamaris.lilserve.reservation.application.port.in.command.CreateRese
 import com.lilamaris.lilserve.reservation.application.port.in.command.DeleteRoomCommand;
 import com.lilamaris.lilserve.reservation.application.port.in.command.DeleteSeatCommand;
 import com.lilamaris.lilserve.reservation.application.port.in.result.CreateReservationResult;
-import com.lilamaris.lilserve.reservation.application.port.out.ScheduleLockFindPort;
 import com.lilamaris.lilserve.reservation.application.service.CreateReservationService;
 import com.lilamaris.lilserve.reservation.application.service.UpdateRoomService;
 import com.lilamaris.lilserve.reservation.application.service.UpdateScheduleService;
@@ -18,6 +17,7 @@ import com.lilamaris.lilserve.reservation.domain.Seat;
 import com.lilamaris.lilserve.reservation.domain.id.RoomId;
 import com.lilamaris.lilserve.reservation.domain.id.ScheduleId;
 import com.lilamaris.lilserve.reservation.domain.id.SeatId;
+import com.lilamaris.lilserve.reservation.persistence.jdbc.ReservationContextJdbcAdapter;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -28,7 +28,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -66,6 +65,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ContextConfiguration(classes = PersistenceJpaTestConfiguration.class)
 @ImportAutoConfiguration(FlywayAutoConfiguration.class)
 @Import({
+    ReservationContextJdbcAdapter.class,
     RoomJpaAdapter.class,
     SeatJpaAdapter.class,
     ScheduleJpaAdapter.class,
@@ -82,6 +82,7 @@ class CreateReservationConcurrencyTest {
 
     @Autowired private EntityManager entityManager;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private ReservationContextJdbcAdapter contextAdapter;
     @Autowired private RoomJpaAdapter roomAdapter;
     @Autowired private SeatJpaAdapter seatAdapter;
     @Autowired private ScheduleJpaAdapter scheduleAdapter;
@@ -203,7 +204,6 @@ class CreateReservationConcurrencyTest {
                     executor.submit(
                             () ->
                                     assertRejectedReservation(
-                                            resource,
                                             signalStarted(reservationPid, reservationStarted)));
             await(reservationStarted);
             awaitBlockedBy(reservationPid.get(), deletionPid.get());
@@ -311,12 +311,9 @@ class CreateReservationConcurrencyTest {
                         });
     }
 
-    private void assertRejectedReservation(Resource resource, Runnable beforeCreate) {
+    private void assertRejectedReservation(Runnable beforeCreate) {
         assertThatThrownBy(() -> reserve(seatId, beforeCreate, () -> {}))
-                .isInstanceOf(
-                        resource.isSchedule()
-                                ? IllegalStateException.class
-                                : NoSuchElementException.class);
+                .isInstanceOf(NoSuchElementException.class);
     }
 
     private void deleteInTransaction(
@@ -344,21 +341,10 @@ class CreateReservationConcurrencyTest {
         return new CreateReservationService(
                 reservationAdapter,
                 allocationAdapter,
-                roomAdapter,
-                seatAdapter,
-                new ScheduleLockFindPort() {
-                    @Override
-                    public Optional<Set<ScheduleId>> findAllByIdsWithSharedLock(
-                            Set<ScheduleId> ids) {
-                        var lockedIds = scheduleAdapter.findAllByIdsWithSharedLock(ids);
-                        afterLocks.run();
-                        return lockedIds;
-                    }
-
-                    @Override
-                    public Optional<Schedule> findByIdWithExclusiveLock(ScheduleId id) {
-                        return scheduleAdapter.findByIdWithExclusiveLock(id);
-                    }
+                (room, seat, schedules) -> {
+                    var context = contextAdapter.findContext(room, seat, schedules);
+                    afterLocks.run();
+                    return context;
                 },
                 blackoutScheduleAdapter,
                 UUID::randomUUID,
